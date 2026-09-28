@@ -33,12 +33,21 @@ use RuntimeException;
  */
 class StoreUnavailable extends RuntimeException
 {
+    /**
+     * Beim Schreiben steht die Folge fuer den Menschen VORN.
+     *
+     * Diese Meldung landet nicht nur im Protokoll, sondern auch in der Maske
+     * (z.B. bei den Kundenanschriften). Wer dort liest, muss als Erstes
+     * erfahren, dass seine Eingabe weg ist — sonst tippt er sie kein zweites
+     * Mal ein. Der technische Grund gehoert dazu, aber dahinter: Er hilft dem,
+     * an den die Meldung weitergereicht wird, nicht dem, der sie zuerst sieht.
+     */
     public static function forWrite(?string $grund = null): self
     {
         return new self(
-            'Der Kontakt konnte nicht gespeichert werden: AI Brain hat die Anfrage nicht '
-            .'beantwortet'.self::grundText($grund).'. '
-            .'Die Aenderung ist NICHT uebernommen — bitte spaeter noch einmal versuchen.'
+            'Der Kontakt konnte nicht gespeichert werden — die Aenderung ist NICHT '
+            .'uebernommen, bitte spaeter noch einmal versuchen. '
+            .'AI Brain hat die Anfrage nicht beantwortet'.self::grundText($grund).'.'
         );
     }
 
