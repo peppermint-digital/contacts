@@ -67,8 +67,16 @@ class ContactsServiceProvider extends ServiceProvider
 
         $bridge = self::BRIDGE;
 
+        // Was beim letzten Fehlschlag wirklich passiert ist. Der Aufruf gibt
+        // nach aussen weiter `null` zurueck — „nicht durchgekommen" ist ein
+        // Zustand und keine Ausnahme, die jeder Aufrufer behandeln soll. Aber
+        // der GRUND darf nicht mit verschwinden: Ein Ausfall und eine
+        // Abweisung sehen von hier aus gleich aus und verlangen voellig
+        // verschiedene Untersuchungen (siehe StoreUnavailable).
+        $letzterGrund = null;
+
         return new BrainContactStore(
-            function (string $capability, array $arguments) use ($bridge): ?array {
+            function (string $capability, array $arguments) use ($bridge, &$letzterGrund): ?array {
                 // Vier einzelne Werkzeuge statt eines Sammelwerkzeugs mit
                 // Unterbefehl. Das ist nicht Geschmack: Im Brain haengen
                 // Rechte am Werkzeugnamen — die Werkzeugauswahl je Channel
@@ -81,11 +89,16 @@ class ContactsServiceProvider extends ServiceProvider
                 if ($tool === null) {
                     Log::warning("Kontakte: Fuer \"{$capability}\" ist kein Brain-Werkzeug eingetragen.");
 
+                    $letzterGrund = "Fuer \"{$capability}\" ist kein Brain-Werkzeug eingetragen";
+
                     return null;
                 }
 
                 try {
-                    return $bridge::call((string) $tool, $arguments);
+                    $antwort = $bridge::call((string) $tool, $arguments);
+                    $letzterGrund = null;
+
+                    return $antwort;
                 } catch (\Throwable $e) {
                     // Ein nicht erreichbares Zentralsystem ist keine Ausnahme,
                     // die der Aufrufer behandeln soll — es ist der Fall, fuer
@@ -93,9 +106,12 @@ class ContactsServiceProvider extends ServiceProvider
                     // den letzten guten Stand zurueckfallen.
                     Log::warning('Kontakte konnten nicht aus AI Brain gelesen werden: '.$e->getMessage());
 
+                    $letzterGrund = $e->getMessage();
+
                     return null;
                 }
             },
+            fn (): ?string => $letzterGrund,
         );
     }
 }

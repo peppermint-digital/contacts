@@ -19,22 +19,32 @@ class FakeBrain
 
     public bool $reachable = true;
 
+    /**
+     * Warum der naechste Aufruf scheitert. `null` heisst „ohne naeheren
+     * Grund" — das ist der Fall, in dem ein Aufrufer die zweite Fassung des
+     * Konstruktors gar nicht benutzt.
+     */
+    public ?string $grund = null;
+
     /** @param array<string, mixed> $responses */
     public function __construct(private array $responses = []) {}
 
     public function store(): BrainContactStore
     {
-        return new BrainContactStore(function (string $capability, array $arguments): ?array {
-            $this->calls[] = [$capability, $arguments];
+        return new BrainContactStore(
+            function (string $capability, array $arguments): ?array {
+                $this->calls[] = [$capability, $arguments];
 
-            if (! $this->reachable) {
-                return null;
-            }
+                if (! $this->reachable) {
+                    return null;
+                }
 
-            $response = $this->responses[$capability] ?? null;
+                $response = $this->responses[$capability] ?? null;
 
-            return is_callable($response) ? $response($arguments) : $response;
-        });
+                return is_callable($response) ? $response($arguments) : $response;
+            },
+            fn (): ?string => $this->grund,
+        );
     }
 
     public function answers(string $capability, mixed $response): static
@@ -44,9 +54,16 @@ class FakeBrain
         return $this;
     }
 
-    public function goesDown(): static
+    /**
+     * @param  string|null  $grund  Was gemessen wurde — z.B. „HTTP 403".
+     *                              Ohne Angabe scheitert der Aufruf ohne
+     *                              naeheren Grund, wie bei einem echten
+     *                              Netzabbruch.
+     */
+    public function goesDown(?string $grund = null): static
     {
         $this->reachable = false;
+        $this->grund = $grund;
 
         return $this;
     }
@@ -54,6 +71,7 @@ class FakeBrain
     public function comesBack(): static
     {
         $this->reachable = true;
+        $this->grund = null;
 
         return $this;
     }

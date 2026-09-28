@@ -80,11 +80,17 @@ it('nennt den Grund, warum gerade nichts geht', function (): void {
     $store->find(77);
     expect($store->writeBlockedReason())->toBeNull();
 
-    $brain->goesDown();
+    $brain->goesDown('MCP tools/call failed: HTTP 403');
     rescue(fn () => $store->find(77));
 
+    // Bis zum 28.09.2026 stand hier `toContain('nicht erreichbar')`. Die
+    // Erwartung ist umgedreht, nicht geloescht: Genau diese Behauptung war
+    // der Fehler. Gemessen ist, dass keine Antwort kam — ob der Dienst weg
+    // war oder abgewiesen hat, steht jetzt daneben statt darin.
     expect($store->isWritable())->toBeTrue()
-        ->and($store->writeBlockedReason())->toContain('nicht erreichbar')
+        ->and($store->writeBlockedReason())->toContain('nicht beantwortet')
+        ->and($store->writeBlockedReason())->not->toContain('nicht erreichbar')
+        ->and($store->writeBlockedReason())->toContain('HTTP 403')
         // Der Satz muss auch sagen, dass es keinen zweiten Weg gibt —
         // sonst sucht jemand nach der Kopie, die es nicht mehr gibt.
         ->and($store->writeBlockedReason())->toContain('keine lokale Kopie');
@@ -363,4 +369,69 @@ it('reicht die Organisation eines gefundenen Menschen mit durch', function (): v
 
     expect($person->organizations()->pluck('id')->all())->toBe([77])
         ->and($person->organizations()->first()->formatted_name)->toBe('Beispiel GmbH');
+});
+
+/**
+ * Die Meldung nennt, was gemessen wurde — nicht, was man vermutet.
+ *
+ * Bis zum 28.09.2026 stand in jeder dieser Ausnahmen „AI Brain ist gerade
+ * nicht erreichbar", egal was tatsaechlich passiert war. Das Kundenportal der
+ * Verwaltung lief tagelang auf 500, weil seine Aufrufe ohne handelnde Person
+ * ankamen und mit HTTP 403 ABGEWIESEN wurden — das Brain lief die ganze Zeit.
+ * Die Meldung schickte die Suche erst zu Ausfallzeiten, dann zum Mailserver.
+ */
+it('nennt beim Lesen den gemessenen Grund statt einen Ausfall zu behaupten', function (): void {
+    $brain = (new FakeBrain)->goesDown('MCP tools/call failed: HTTP 403');
+
+    expect(fn () => $brain->store()->find(77))
+        ->toThrow(fn (StoreUnavailable $e) => expect($e->getMessage())
+            ->toContain('HTTP 403')
+            ->not->toContain('ist gerade nicht erreichbar'));
+});
+
+it('sagt bei einer Abweisung dazu, dass es keine Abwesenheit ist', function (): void {
+    $brain = (new FakeBrain)->goesDown('MCP tools/call failed: HTTP 403');
+
+    expect(fn () => $brain->store()->find(77))
+        ->toThrow(fn (StoreUnavailable $e) => expect($e->getMessage())
+            ->toContain('Abweisung, kein Ausfall')
+            ->toContain('handelnde Person'));
+});
+
+it('bleibt ohne Grund verstaendlich — ein Netzabbruch nennt keinen', function (): void {
+    $brain = (new FakeBrain)->goesDown();
+
+    expect(fn () => $brain->store()->find(77))
+        ->toThrow(fn (StoreUnavailable $e) => expect($e->getMessage())
+            ->toContain('nicht beantwortet')
+            // Keine leere Klammer, kein "()" im Text.
+            ->not->toContain('()'));
+});
+
+it('nennt den Grund auch beim Schreiben — die Aenderung ist ja nicht uebernommen', function (): void {
+    $brain = (new FakeBrain)->goesDown('MCP tools/call failed: HTTP 403');
+
+    expect(fn () => $brain->store()->upsert(['formatted_name' => 'Neu GmbH']))
+        ->toThrow(fn (StoreUnavailable $e) => expect($e->getMessage())
+            ->toContain('HTTP 403')
+            ->toContain('NICHT uebernommen'));
+});
+
+/**
+ * Ein stehengebliebener Grund waere schlimmer als gar keiner: Er benennt
+ * beim naechsten Fehlschlag eine Ursache, die gar nicht mehr gilt.
+ */
+it('vergisst den Grund, sobald wieder etwas durchkommt', function (): void {
+    $brain = (new FakeBrain)->goesDown('MCP tools/call failed: HTTP 403');
+    $store = $brain->store();
+
+    expect(fn () => $store->find(77))->toThrow(StoreUnavailable::class);
+
+    $brain->comesBack()->answers('get', ['data' => kontaktAusDemBrain()]);
+    $store->find(77);
+
+    $brain->goesDown();
+
+    expect(fn () => $store->find(77))
+        ->toThrow(fn (StoreUnavailable $e) => expect($e->getMessage())->not->toContain('403'));
 });
