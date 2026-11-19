@@ -13,8 +13,18 @@ use Peppermint\Contacts\Stores\RemoteContactStore;
 
 class ContactsServiceProvider extends ServiceProvider
 {
-    /** Diese Klasse gibt es nur, wenn ein brauchbarer zentraler Speicher installiert ist. */
-    private const BRIDGE = 'Peppermint\\AiBrainBridge\\Facades\\AiBrain';
+    /**
+     * Diese Klasse gibt es nur, wenn ein brauchbarer zentraler Speicher installiert ist.
+     *
+     * Eine Eigenschaft statt einer Konstante, damit die Paket-Suite den
+     * brain-Pfad mit einer Attrappe durchlaufen kann — die Bruecke selbst ist
+     * hier nicht installiert, und ein Weg, den kein Test betritt, hat genau den
+     * Fehler getragen, den Bug F1 (#10098) gefunden hat. Im Betrieb setzt
+     * niemand diesen Wert.
+     *
+     * @internal
+     */
+    public static string $bruecke = 'Peppermint\\AiBrainBridge\\Facades\\AiBrain';
 
     public function register(): void
     {
@@ -67,7 +77,7 @@ class ContactsServiceProvider extends ServiceProvider
             return new LocalContactStore;
         }
 
-        if (! class_exists(self::BRIDGE)) {
+        if (! class_exists(self::$bruecke)) {
             Log::warning(
                 'contacts.store steht auf "brain", aber peppermint/ai-brain-bridge ist nicht installiert. '
                 .'Die Kontakte werden LOKAL gefuehrt — wer sie fuer zentral haelt, pflegt die falsche Kopie.'
@@ -76,7 +86,7 @@ class ContactsServiceProvider extends ServiceProvider
             return new LocalContactStore;
         }
 
-        $bridge = self::BRIDGE;
+        $bridge = self::$bruecke;
 
         // Was beim letzten Fehlschlag wirklich passiert ist. Der Aufruf gibt
         // nach aussen weiter `null` zurueck — „nicht durchgekommen" ist ein
@@ -122,7 +132,13 @@ class ContactsServiceProvider extends ServiceProvider
                     return null;
                 }
             },
-            fn (): ?string => $letzterGrund,
+            // Eine Closure mit Referenz, KEINE Pfeilfunktion. Hier stand bis zum
+            // 19.11.2026 `fn (): ?string => $letzterGrund` — die faengt die
+            // Variable beim Erzeugen als Wert ein, also `null`, und jeder
+            // gemessene Grund ging auf dem Weg in die Meldung verloren (F1, #10098).
+            function () use (&$letzterGrund): ?string {
+                return $letzterGrund;
+            },
         );
     }
 
