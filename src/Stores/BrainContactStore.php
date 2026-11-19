@@ -92,8 +92,12 @@ class BrainContactStore implements ContactStore
      *                                                  letzten Fehlschlags. Optional, damit bestehende Aufrufer
      *                                                  unveraendert weiterlaufen — ohne ihn bleibt die Meldung nur
      *                                                  unspezifischer, nichts bricht.
+     * @param  string  $gegenstelle  Wer den Stamm haelt — fuer die Meldungen.
+     *                                Vorgabe „AI Brain", damit `store=brain`
+     *                                Wort fuer Wort meldet wie bisher; der
+     *                                entfernte Speicher setzt den Halter ein.
      */
-    public function __construct(private $call, private $grundGeber = null) {}
+    public function __construct(private $call, private $grundGeber = null, private string $gegenstelle = 'AI Brain') {}
 
     public function find(string|int $id): ?Contact
     {
@@ -118,7 +122,7 @@ class BrainContactStore implements ContactStore
         $response = $this->ask('search', ['query' => $query, 'limit' => $limit]);
 
         if ($response === null) {
-            throw StoreUnavailable::forRead('Suche', $this->letzterGrund);
+            throw StoreUnavailable::forRead('Suche', $this->letzterGrund, $this->gegenstelle);
         }
 
         // Eloquent-Sammlung und nicht `collect()`: Nur sie kann `load()`.
@@ -152,7 +156,7 @@ class BrainContactStore implements ContactStore
         $response = $this->ask('list', ['ids' => array_values($ids)]);
 
         if ($response === null) {
-            throw StoreUnavailable::forRead('Sammelabruf', $this->letzterGrund);
+            throw StoreUnavailable::forRead('Sammelabruf', $this->letzterGrund, $this->gegenstelle);
         }
 
         $treffer = Contact::query()->newModelInstance()->newCollection(
@@ -176,7 +180,7 @@ class BrainContactStore implements ContactStore
         // Wahrheit, gegen die das Paket gebaut ist. Also ein sichtbarer Wurf
         // statt eines stillen Erfolgs.
         if ($response === null) {
-            throw StoreUnavailable::forWrite($this->letzterGrund);
+            throw StoreUnavailable::forWrite($this->letzterGrund, $this->gegenstelle);
         }
 
         // Jemand war schneller. Die Absage ist der Zweck: Ohne sie gewinnt
@@ -229,7 +233,7 @@ class BrainContactStore implements ContactStore
         $response = $this->ask('get', ['id' => $organisationId]);
 
         if ($response === null) {
-            throw StoreUnavailable::forRead('Ansprechpartner', $this->letzterGrund);
+            throw StoreUnavailable::forRead('Ansprechpartner', $this->letzterGrund, $this->gegenstelle);
         }
 
         $row = $response['data'] ?? null;
@@ -252,7 +256,7 @@ class BrainContactStore implements ContactStore
         ]);
 
         if ($response === null) {
-            throw StoreUnavailable::forWrite($this->letzterGrund);
+            throw StoreUnavailable::forWrite($this->letzterGrund, $this->gegenstelle);
         }
 
         $this->pruefeAntwort($response);
@@ -273,7 +277,7 @@ class BrainContactStore implements ContactStore
         ]);
 
         if ($response === null) {
-            throw StoreUnavailable::forWrite($this->letzterGrund);
+            throw StoreUnavailable::forWrite($this->letzterGrund, $this->gegenstelle);
         }
 
         // Die Absage wegen doppelter Profile kommt von der Brain-Seite; das
@@ -286,7 +290,7 @@ class BrainContactStore implements ContactStore
         $contact = $this->hydrate($response['data'] ?? []);
 
         if ($contact === null) {
-            throw StoreUnavailable::forWrite($this->letzterGrund);
+            throw StoreUnavailable::forWrite($this->letzterGrund, $this->gegenstelle);
         }
 
         // Kein lokales Nachraeumen mehr: Es gibt keine Kopie, in der die
@@ -307,7 +311,7 @@ class BrainContactStore implements ContactStore
 
         $grund = $this->letzterGrund !== null ? " ({$this->letzterGrund})" : '';
 
-        return "AI Brain hat den letzten Zugriff nicht beantwortet{$grund}. Kontakte lassen "
+        return "{$this->gegenstelle} hat den letzten Zugriff nicht beantwortet{$grund}. Kontakte lassen "
             .'sich gerade weder lesen noch aendern — es gibt keine lokale Kopie, aus der '
             .'geantwortet werden koennte.';
     }
@@ -334,7 +338,7 @@ class BrainContactStore implements ContactStore
         // Eine ehrliche Absage ist besser als ein alter Stand, den niemand
         // als alt erkennt.
         if ($response === null) {
-            throw StoreUnavailable::forRead('Kontakt', $this->letzterGrund);
+            throw StoreUnavailable::forRead('Kontakt', $this->letzterGrund, $this->gegenstelle);
         }
 
         $row = $response['data'] ?? null;

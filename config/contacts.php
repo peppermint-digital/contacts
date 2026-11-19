@@ -7,9 +7,10 @@ return [
     | Woher die Kontakte kommen
     |--------------------------------------------------------------------------
     |
-    | `local` — eigene Tabellen. Damit läuft das Paket für sich allein.
-    | `brain` — zentral im AI Brain, lokal gespiegelt. Braucht
-    |           peppermint/ai-brain-bridge.
+    | `local`  — eigene Tabellen. Damit läuft das Paket für sich allein —
+    |            und so steht der HALTER des Kundenstamms.
+    | `brain`  — zentral im AI Brain. Braucht peppermint/ai-brain-bridge.
+    | `remote` — bei einem anderen Produkt, dem Halter (siehe unten).
     |
     | Kontakte sind ein Paket vom Typ B: geteilt wird nicht nur der Code,
     | sondern auch die Daten. Ein Mensch existiert, bevor eines unserer
@@ -23,6 +24,59 @@ return [
     |
     */
     'store' => env('CONTACTS_STORE', 'brain'),
+
+    /*
+    |--------------------------------------------------------------------------
+    | `remote` — der Stamm liegt bei einem anderen Produkt
+    |--------------------------------------------------------------------------
+    |
+    | Seit dem 19.11.2026 (#10097) kann der Kundenstamm bei einem PRODUKT
+    | liegen statt fest im AI Brain. Ein Produkt mit `store => remote` liest
+    | und schreibt dann ueber den Komm-Layer beim Halter:
+    |
+    |   CONTACTS_STORE=remote
+    |   CONTACTS_REMOTE_PRODUCT=peppermint-manager
+    |
+    | Der Halter selbst steht auf `local` und registriert die Werkzeuge aus
+    | `Peppermint\Contacts\Mcp\Werkzeuge::HALTER` in seinem MCP-Server.
+    |
+    | `product` ist Pflicht und wird ausdruecklich genannt. Es sind Stammdaten:
+    | Boete ein zweites System dieselbe Faehigkeit an, entschiede sonst die
+    | Reihenfolge im Register, wer antwortet.
+    |
+    | Die Faehigkeiten heissen `contacts.store.*` und NICHT `contacts.search`:
+    | Der Name ist im Register schon die alte, CRM-eigene Kontaktsuche (#5400).
+    | Lesend/schreibend leitet der Komm-Layer aus dem Namen ab (`.get`,
+    | `.list`, `.search` = lesend) — die Namen nicht ohne Not aendern.
+    |
+    */
+    'remote' => [
+        'product' => env('CONTACTS_REMOTE_PRODUCT'),
+
+        // Wie der Halter in Meldungen heisst („… hat die Anfrage nicht
+        // beantwortet"). Ohne Eintrag der Slug.
+        'label' => env('CONTACTS_REMOTE_LABEL'),
+
+        'capabilities' => [
+            'get' => 'contacts.store.get',
+            'find-by-email' => 'contacts.store.get',
+            'search' => 'contacts.store.search',
+            'list' => 'contacts.store.list',
+            'upsert' => 'contacts.store.upsert',
+            'merge' => 'contacts.store.merge',
+            'unlink' => 'contacts.store.unlink',
+        ],
+    ],
+
+    /*
+    | Nur fuer den HALTER: Optionaler Gate-Name, den die Halter-Werkzeuge vor
+    | jedem Vorgang abfragen (`Gate::allows($gate, [$vorgang])`). Das Paket
+    | entscheidet keine Rechte; ohne Eintrag gilt, was der MCP-Server des
+    | Produkts ohnehin prueft.
+    */
+    'halter' => [
+        'gate' => env('CONTACTS_HALTER_GATE'),
+    ],
 
     /*
     | Wie lange ein zentraler Stand lokal vorgehalten wird. Das ist die

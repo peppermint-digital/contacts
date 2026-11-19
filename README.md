@@ -119,6 +119,38 @@ zentral niemand: Sie sieht echt aus, taucht in der Suche auf, und beim nächsten
 ist sie weg — oder sie bleibt und ist die zweite Wahrheit, gegen die dieses Paket gebaut
 ist. Abschaltbar über `contacts.guard_direct_writes`, für Produkte im Umstieg.
 
+## Wer den Stamm hält: `local`, `brain`, `remote` (seit 19.11.2026, #10098)
+
+Der Kundenstamm zieht aus AI Brain in den Manager. Damit hängen die Produkte nicht mehr
+an einem Namen, sondern an „wer auch immer den Stamm hält":
+
+| Rolle | Einstellung | Was das Produkt tut |
+|---|---|---|
+| **Halter** | `CONTACTS_STORE=local` | registriert `...\Peppermint\Contacts\Mcp\Werkzeuge::HALTER` in seinem MCP-Server |
+| **Abnehmer** | `CONTACTS_STORE=remote`, `CONTACTS_REMOTE_PRODUCT=<slug des Halters>` | nichts weiter — der Speicher spricht über den Komm-Layer (`AiBrain::gateway`) |
+| bisher | `CONTACTS_STORE=brain` | unverändert: AI-Brain-Werkzeuge über `AiBrain::call` |
+
+Die Halter-Werkzeuge heißen `contacts-store-{get,list,search,upsert,merge,unlink}-tool`,
+die Fähigkeiten im Register `contacts.store.*`. **Nicht** `contacts.search` — der Name
+ist im Register die alte CRM-eigene Suche. Die Regeln dahinter (`Halter\Vorgaenge`) sind
+aus AI Brain gehoben, damit es eine Umsetzung gibt und nicht zwei.
+
+AI Brain selbst ruft sich nicht über die eigene Brücke an; es bindet seinen Weg an
+`Contracts\KontaktVermittlung`. Schreibende Vorgänge verlangen beim Komm-Layer eine
+handelnde Person — das Paket weicht das nicht auf.
+
+Den Bestand übernimmt der Halter einmalig:
+
+```bash
+php artisan contacts:uebernehmen --von=<verbindung>              # Probelauf (Vorgabe)
+php artisan contacts:uebernehmen --von=<verbindung> --ausfuehren
+```
+
+Nummern, `uid`, `version` und Zeitstempel bleiben gleich; geprüft wird per Zählung je
+Tabelle und Art und per Prüfsumme über jede Zeile, in der Transaktion. Ein nicht leeres
+Ziel lehnt der Befehl ab (außer es trägt schon genau diesen Bestand). Der Zähler landet
+hinter der höchsten je vergebenen Nummer — auch hinter zusammengeführten.
+
 ## Zusammenführen ist Pflicht, kein Zusatz
 
 Dubletten entstehen unvermeidlich — jemand legt an, bevor er sucht. Ohne `merge` sammeln

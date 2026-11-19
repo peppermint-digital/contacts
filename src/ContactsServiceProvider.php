@@ -5,8 +5,11 @@ namespace Peppermint\Contacts;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\ServiceProvider;
 use Peppermint\Contacts\Contracts\ContactStore;
+use Peppermint\Contacts\Contracts\KontaktVermittlung;
 use Peppermint\Contacts\Stores\BrainContactStore;
+use Peppermint\Contacts\Stores\BrueckenVermittlung;
 use Peppermint\Contacts\Stores\LocalContactStore;
+use Peppermint\Contacts\Stores\RemoteContactStore;
 
 class ContactsServiceProvider extends ServiceProvider
 {
@@ -56,6 +59,10 @@ class ContactsServiceProvider extends ServiceProvider
      */
     private function store(): ContactStore
     {
+        if (config('contacts.store', 'brain') === 'remote') {
+            return $this->remoteStore();
+        }
+
         if (config('contacts.store', 'brain') !== 'brain') {
             return new LocalContactStore;
         }
@@ -116,6 +123,96 @@ class ContactsServiceProvider extends ServiceProvider
                 }
             },
             fn (): ?string => $letzterGrund,
+        );
+    }
+
+    /**
+     * Der Stamm liegt bei einem anderen Produkt (`store: remote`).
+     *
+     * ## Kein stiller Rueckfall auf lokal — anders als bei `brain`
+     *
+     * Fehlt bei `brain` die Bruecke, faellt das Paket laut auf lokal zurueck;
+     * das ist alter Bestand und bleibt so. Hier nicht: Wer `remote` einstellt,
+     * hat ausdruecklich gesagt, dass dieses Produkt den Stamm NICHT haelt. Eine
+     * lokale Tabelle waere dann die zweite Wahrheit, gegen die das Paket gebaut
+     * ist. Fehlt etwas, antwortet jeder Zugriff mit einer Absage, die den
+     * Grund nennt — so sieht es der Mensch vor der Maske, nicht nur das Log.
+     */
+    private function remoteStore(): ContactStore
+    {
+        $halter = trim((string) config('contacts.remote.product', ''));
+        $gegenstelle = trim((string) config('contacts.remote.label', '')) ?: ($halter !== '' ? $halter : 'Der Halter des Kundenstamms');
+
+        $vermittlung = match (true) {
+            $this->app->bound(KontaktVermittlung::class) => $this->app->make(KontaktVermittlung::class),
+            BrueckenVermittlung::verfuegbar() => new BrueckenVermittlung,
+            default => null,
+        };
+
+        $fehlt = match (true) {
+            $halter === '' => 'contacts.remote.product ist nicht gesetzt — es ist nicht eingestellt, welches Produkt den Kundenstamm haelt',
+            $vermittlung === null => 'kein Weg zum Halter: peppermint/ai-brain-bridge (mit gateway()) fehlt, und es ist keine KontaktVermittlung gebunden',
+            default => null,
+        };
+
+        if ($fehlt !== null) {
+            Log::warning("Kontakte (store=remote): {$fehlt}.");
+        }
+
+        $letzterGrund = null;
+
+        return new RemoteContactStore(
+            function (string $vorgang, array $arguments) use ($halter, $vermittlung, $fehlt, &$letzterGrund): ?array {
+                if ($fehlt !== null) {
+                    $letzterGrund = $fehlt;
+
+                    return null;
+                }
+
+                $faehigkeit = config("contacts.remote.capabilities.{$vorgang}");
+
+                if (! is_string($faehigkeit) || $faehigkeit === '') {
+                    $letzterGrund = "Fuer \"{$vorgang}\" ist keine Faehigkeit eingetragen (contacts.remote.capabilities)";
+                    Log::warning("Kontakte: {$letzterGrund}.");
+
+                    return null;
+                }
+
+                try {
+                    $antwort = $vermittlung->vorgang($faehigkeit, $arguments, $halter);
+                } catch (\Throwable $e) {
+                    $letzterGrund = $e->getMessage();
+                    Log::warning("Kontakte konnten nicht beim Halter {$halter} abgefragt werden: {$letzterGrund}");
+
+                    return null;
+                }
+
+                // Streng: nur ein echtes `true` (Bug #1425, dieselbe Regel wie im
+                // GatewayClient der Bruecke). Und eine Erfolgsmeldung OHNE
+                // Nutzlast ist keine Antwort — sie als „leer" zu lesen hiesse,
+                // einen gefundenen Kontakt als „gibt es nicht" auszugeben.
+                if (($antwort['ok'] ?? null) !== true || ! is_array($antwort['data'] ?? null)) {
+                    $letzterGrund = trim(implode(': ', array_filter([
+                        is_string($antwort['error'] ?? null) ? $antwort['error'] : null,
+                        is_string($antwort['message'] ?? null) ? $antwort['message'] : null,
+                    ]))) ?: ((($antwort['ok'] ?? null) === true) ? 'Antwort ohne lesbare Nutzlast' : 'Absage ohne Grund');
+
+                    Log::warning("Kontakte: {$faehigkeit} bei {$halter} nicht beantwortet: {$letzterGrund}");
+
+                    return null;
+                }
+
+                $letzterGrund = null;
+
+                return $antwort['data'];
+            },
+            // Eine echte Closure mit Referenz, KEINE Pfeilfunktion: `fn () =>`
+            // faengt `$letzterGrund` beim Erzeugen als Wert ein — also `null` —,
+            // und jeder gemessene Grund ginge auf dem Weg in die Meldung verloren.
+            function () use (&$letzterGrund): ?string {
+                return $letzterGrund;
+            },
+            $gegenstelle,
         );
     }
 }

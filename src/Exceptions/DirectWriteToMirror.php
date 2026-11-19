@@ -22,7 +22,7 @@ class DirectWriteToMirror extends RuntimeException
     public static function make(): self
     {
         return new self(
-            'Dieser Kontakt liegt zentral (contacts.store = "brain"); die lokalen Tabellen sind '
+            'Dieser Kontakt liegt zentral (contacts.store = "'.config('contacts.store').'"); die lokalen Tabellen sind '
             .'nur eine Kopie. Schreibende Zugriffe gehoeren ueber den ContactStore '
             .'(z.B. app(ContactStore::class)->upsert([...])) — sonst entsteht eine Zeile, '
             .'die zentral niemand kennt.'

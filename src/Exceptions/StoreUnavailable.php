@@ -42,12 +42,12 @@ class StoreUnavailable extends RuntimeException
      * Mal ein. Der technische Grund gehoert dazu, aber dahinter: Er hilft dem,
      * an den die Meldung weitergereicht wird, nicht dem, der sie zuerst sieht.
      */
-    public static function forWrite(?string $grund = null): self
+    public static function forWrite(?string $grund = null, string $gegenstelle = 'AI Brain'): self
     {
         return new self(
             'Der Kontakt konnte nicht gespeichert werden — die Aenderung ist NICHT '
             .'uebernommen, bitte spaeter noch einmal versuchen. '
-            .'AI Brain hat die Anfrage nicht beantwortet'.self::grundText($grund).'.'
+            .$gegenstelle.' hat die Anfrage nicht beantwortet'.self::grundText($grund).'.'
         );
     }
 
@@ -56,11 +56,12 @@ class StoreUnavailable extends RuntimeException
      *                       die Stelle nennt und nicht nur den Ausfall.
      * @param  string|null  $grund  Was tatsaechlich gemessen wurde, z.B.
      *                              „MCP tools/call failed: HTTP 403".
+     * @param  string  $gegenstelle  Wer den Stamm haelt. Vorgabe wie bisher.
      */
-    public static function forRead(string $was, ?string $grund = null): self
+    public static function forRead(string $was, ?string $grund = null, string $gegenstelle = 'AI Brain'): self
     {
         return new self(
-            "Kontakte ({$was}): AI Brain hat die Anfrage nicht beantwortet"
+            "Kontakte ({$was}): {$gegenstelle} hat die Anfrage nicht beantwortet"
             .self::grundText($grund).'. '
             .'Es gibt keine lokale Kopie, aus der geantwortet werden koennte — '
             .'das ist so gewollt. Bitte spaeter noch einmal versuchen.'
