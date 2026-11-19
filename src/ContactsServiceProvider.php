@@ -26,6 +26,10 @@ class ContactsServiceProvider extends ServiceProvider
             __DIR__.'/../config/contacts.php' => config_path('contacts.php'),
         ], 'contacts-config');
 
+        if ($this->app->runningInConsole()) {
+            $this->commands([Console\UebernehmenCommand::class]);
+        }
+
         // Die Tabellen entstehen nur im eigenstaendigen Betrieb.
         //
         // Laeuft das Paket mit AI Brain, liegen die Kontakte dort — und nur
