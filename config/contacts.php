@@ -76,6 +76,12 @@ return [
     */
     'halter' => [
         'gate' => env('CONTACTS_HALTER_GATE'),
+
+        // Jede Aenderung als `contact.changed` an AI Brain melden, das an die
+        // Abonnenten weiterleitet (dieselbe Meldung, die bisher AI Brain
+        // selbst schickte). NUR beim Halter einschalten — und nicht in AI
+        // Brain, das mit eigenem Beobachter meldet, sonst kommt sie doppelt.
+        'melden' => env('CONTACTS_HALTER_MELDEN', false),
     ],
 
     /*

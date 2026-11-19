@@ -135,6 +135,10 @@ die Fähigkeiten im Register `contacts.store.*`. **Nicht** `contacts.search` —
 ist im Register die alte CRM-eigene Suche. Die Regeln dahinter (`Halter\Vorgaenge`) sind
 aus AI Brain gehoben, damit es eine Umsetzung gibt und nicht zwei.
 
+Der Halter meldet jede Änderung als `contact.changed` (`{id, uid}`, Bezug `contact:<id>`) —
+dieselbe Meldung, die bisher AI Brain schickte —, wenn `CONTACTS_HALTER_MELDEN=true`
+steht. Nur beim Halter einschalten, nicht in AI Brain (das meldet mit eigenem Beobachter).
+
 AI Brain selbst ruft sich nicht über die eigene Brücke an; es bindet seinen Weg an
 `Contracts\KontaktVermittlung`. Schreibende Vorgänge verlangen beim Komm-Layer eine
 handelnde Person — das Paket weicht das nicht auf.

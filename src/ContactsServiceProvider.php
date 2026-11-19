@@ -43,6 +43,8 @@ class ContactsServiceProvider extends ServiceProvider
             $this->commands([Console\UebernehmenCommand::class]);
         }
 
+        $this->aenderungenMelden();
+
         // Die Tabellen entstehen nur im eigenstaendigen Betrieb.
         //
         // Laeuft das Paket mit AI Brain, liegen die Kontakte dort — und nur
@@ -56,6 +58,36 @@ class ContactsServiceProvider extends ServiceProvider
         }
     }
 
+
+    /**
+     * Der Halter meldet `contact.changed` (siehe {@see Halter\AenderungMelden}).
+     *
+     * Nur wer den Stamm HAELT, meldet. Ein Abnehmer, der es eingeschaltet hat,
+     * hat sich vertan — er hat keine eigenen Zeilen, deren Aenderung zu melden
+     * waere. Das wird gesagt, nicht still uebergangen.
+     */
+    private function aenderungenMelden(): void
+    {
+        if (! config('contacts.halter.melden', false)) {
+            return;
+        }
+
+        if (config('contacts.store') !== 'local') {
+            Log::warning('contacts.halter.melden ist an, aber dieses System haelt den Stamm nicht '
+                .'(contacts.store = "'.config('contacts.store').'"). Es meldet nichts.');
+
+            return;
+        }
+
+        if (! class_exists(self::$bruecke)) {
+            Log::warning('contacts.halter.melden ist an, aber peppermint/ai-brain-bridge fehlt. '
+                .'Aenderungen am Kundenstamm werden NICHT gemeldet — die Abnehmer zeigen alte Staende.');
+
+            return;
+        }
+
+        $this->app['events']->listen(['eloquent.saved: *', 'eloquent.deleted: *'], Halter\AenderungMelden::class);
+    }
 
     /**
      * Den eingestellten Speicher bauen — oder laut auf den lokalen zurueckfallen.
