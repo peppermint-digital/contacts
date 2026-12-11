@@ -7,7 +7,6 @@ use Illuminate\Support\ServiceProvider;
 use Peppermint\Contacts\Contracts\ContactStore;
 use Peppermint\Contacts\Contracts\KontaktVermittlung;
 use Peppermint\Contacts\Stores\BrainContactStore;
-use Peppermint\Contacts\Stores\BrueckenVermittlung;
 use Peppermint\Contacts\Stores\LocalContactStore;
 use Peppermint\Contacts\Stores\RemoteContactStore;
 
@@ -191,15 +190,13 @@ class ContactsServiceProvider extends ServiceProvider
         $halter = trim((string) config('contacts.remote.product', ''));
         $gegenstelle = trim((string) config('contacts.remote.label', '')) ?: ($halter !== '' ? $halter : 'Der Halter des Kundenstamms');
 
-        $vermittlung = match (true) {
-            $this->app->bound(KontaktVermittlung::class) => $this->app->make(KontaktVermittlung::class),
-            BrueckenVermittlung::verfuegbar() => new BrueckenVermittlung,
-            default => null,
-        };
+        $vermittlung = $this->app->bound(KontaktVermittlung::class)
+            ? $this->app->make(KontaktVermittlung::class)
+            : null;
 
         $fehlt = match (true) {
             $halter === '' => 'contacts.remote.product ist nicht gesetzt — es ist nicht eingestellt, welches Produkt den Kundenstamm haelt',
-            $vermittlung === null => 'kein Weg zum Halter: peppermint/ai-brain-bridge (mit gateway()) fehlt, und es ist keine KontaktVermittlung gebunden',
+            $vermittlung === null => 'kein Weg zum Halter: es ist keine KontaktVermittlung gebunden',
             default => null,
         };
 

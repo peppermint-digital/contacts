@@ -5,24 +5,20 @@ namespace Peppermint\Contacts\Contracts;
 /**
  * Der Weg zum Halter des Kundenstamms — ein Vorgang, ein Ziel, eine Antwort.
  *
- * ## Warum ein eigener Vertrag statt fest die Bruecke
+ * ## Warum ein Vertrag und kein fester Weg
  *
- * Die Produkte erreichen den Halter ueber den Komm-Layer: Bruecke →
- * AI Brain → Halter. AI Brain selbst kann diesen Weg nicht nehmen — es IST
- * der Komm-Layer und ruft sich nicht ueber die eigene Bruecke an (siehe
- * `BrainWerkzeugquelle` dort: die Bruecke ist im Brain nie eingerichtet). Es
- * bindet deshalb seine eigene Vermittlung (den `ProductGateway`) an diesen
- * Vertrag. Bastians Entscheidung vom 19.11.2026: Agenten in AI Brain schreiben
+ * Wer den Stamm nicht haelt, bindet hier seinen Weg zum Halter. AI Brain
+ * bindet seine eigene Vermittlung (den `ProductGateway`); ein Produkt bindet
+ * einen direkten Weg — ueber AI Brain laeuft zwischen Produkten seit dem
+ * 11.12.2026 nichts mehr (pm #11321). Bastians Entscheidung vom 19.11.2026: Agenten in AI Brain schreiben
  * weiter — ueber einen BENANNTEN Weg, und das ist dieser.
  *
- * Ohne Bindung nimmt das Paket die Bruecke
- * ({@see \Peppermint\Contacts\Stores\BrueckenVermittlung}).
+ * Ohne Bindung sagt jeder Zugriff ab und nennt den Grund.
  *
  * ## Die handelnde Person
  *
  * Gehoert der Vermittlung, nicht dem Speicher. Schreibende Vorgaenge
- * verlangt der Komm-Layer mit Person (Bug #1172); die Bruecke schickt die
- * angemeldete Person von selbst mit. Wer ohne Person schreiben muss (ein
+ * verlangt der Komm-Layer mit Person (Bug #1172). Wer ohne Person schreiben muss (ein
  * Agent, ein Lauf), braucht eine Freigabe in AI Brain — die baut das Paket
  * nicht nach und weicht sie nicht auf.
  */

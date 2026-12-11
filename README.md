@@ -127,7 +127,7 @@ an einem Namen, sondern an „wer auch immer den Stamm hält":
 | Rolle | Einstellung | Was das Produkt tut |
 |---|---|---|
 | **Halter** | `CONTACTS_STORE=local` | registriert `...\Peppermint\Contacts\Mcp\Werkzeuge::HALTER` in seinem MCP-Server |
-| **Abnehmer** | `CONTACTS_STORE=remote`, `CONTACTS_REMOTE_PRODUCT=<slug des Halters>` | nichts weiter — der Speicher spricht über den Komm-Layer (`AiBrain::gateway`) |
+| **Abnehmer** | `CONTACTS_STORE=remote`, `CONTACTS_REMOTE_PRODUCT=<slug des Halters>` | bindet seinen Weg zum Halter an `Contracts\KontaktVermittlung` — ohne Bindung sagt jeder Zugriff ab |
 | bisher | `CONTACTS_STORE=brain` | unverändert: AI-Brain-Werkzeuge über `AiBrain::call` |
 
 Die Halter-Werkzeuge heißen `contacts-store-{get,list,search,upsert,merge,unlink}-tool`,
@@ -139,8 +139,8 @@ Der Halter meldet jede Änderung als `contact.changed` (`{id, uid}`, Bezug `cont
 dieselbe Meldung, die bisher AI Brain schickte —, wenn `CONTACTS_HALTER_MELDEN=true`
 steht. Nur beim Halter einschalten, nicht in AI Brain (das meldet mit eigenem Beobachter).
 
-AI Brain selbst ruft sich nicht über die eigene Brücke an; es bindet seinen Weg an
-`Contracts\KontaktVermittlung`. Schreibende Vorgänge verlangen beim Komm-Layer eine
+Seit dem 11.12.2026 bringt das Paket keinen Weg über AI Brain mehr mit (pm #11321).
+AI Brain bindet seinen eigenen. Schreibende Vorgänge verlangen beim Komm-Layer eine
 handelnde Person — das Paket weicht das nicht auf.
 
 Den Bestand übernimmt der Halter einmalig:

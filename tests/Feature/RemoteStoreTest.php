@@ -11,7 +11,6 @@ use Peppermint\Contacts\Exceptions\StaleContact;
 use Peppermint\Contacts\Exceptions\StoreUnavailable;
 use Peppermint\Contacts\Models\Contact;
 use Peppermint\Contacts\Stores\BrainContactStore;
-use Peppermint\Contacts\Stores\BrueckenVermittlung;
 use Peppermint\Contacts\Stores\RemoteContactStore;
 use Peppermint\Contacts\Tests\Support\HalterImProzess;
 
@@ -164,12 +163,10 @@ it('fragt niemanden und sagt warum, wenn der Halter nicht eingestellt ist', func
 });
 
 it('faellt ohne Weg zum Halter NICHT auf lokal zurueck', function (): void {
-    // Kein gebundener Weg, keine Bruecke (im Paket nicht installiert).
+    // Kein gebundener Weg.
     config(['contacts.store' => 'remote', 'contacts.remote.product' => 'peppermint-manager']);
     app()->forgetInstance(KontaktVermittlung::class);
     app()->forgetInstance(ContactStore::class);
-
-    expect(BrueckenVermittlung::verfuegbar())->toBeFalse();
 
     $store = app(ContactStore::class);
 
